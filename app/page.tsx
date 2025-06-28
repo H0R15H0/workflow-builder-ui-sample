@@ -1,101 +1,230 @@
-import Image from "next/image";
+"use client"
 
-export default function Home() {
+import { useState, useCallback } from "react"
+import { ReactFlow, Background, Controls, MiniMap, useNodesState, useEdgesState, addEdge } from "@xyflow/react"
+import "@xyflow/react/dist/style.css"
+import { NodePalette } from "@/components/node-palette"
+import { PropertiesPanel } from "@/components/properties-panel"
+import { AIAssistant } from "@/components/ai-assistant"
+import { CodeGenerator } from "@/components/code-generator"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { Play, Save, Download } from "lucide-react"
+import { InputNode } from "@/components/nodes/input-node"
+import { ParsingNode } from "@/components/nodes/parsing-node"
+import { FilteringNode } from "@/components/nodes/filtering-node"
+import { AggregatingNode } from "@/components/nodes/aggregating-node"
+import { ConvertingNode } from "@/components/nodes/converting-node"
+import { OutputNode } from "@/components/nodes/output-node"
+
+const nodeTypes = {
+  input: InputNode,
+  parsing: ParsingNode,
+  filtering: FilteringNode,
+  aggregating: AggregatingNode,
+  converting: ConvertingNode,
+  output: OutputNode,
+}
+
+const initialNodes = []
+const initialEdges = []
+
+export default function WorkflowBuilder() {
+  const [nodes, setNodes, onNodesChange] = useNodesState(initialNodes)
+  const [edges, setEdges, onEdgesChange] = useEdgesState(initialEdges)
+  const [selectedNode, setSelectedNode] = useState(null)
+  const [generatedCode, setGeneratedCode] = useState("")
+
+  const onConnect = useCallback((params) => setEdges((eds) => addEdge(params, eds)), [setEdges])
+
+  const onNodeClick = useCallback((event, node) => {
+    setSelectedNode(node)
+  }, [])
+
+  const onDragOver = useCallback((event) => {
+    event.preventDefault()
+    event.dataTransfer.dropEffect = "move"
+  }, [])
+
+  const onDrop = useCallback(
+    (event) => {
+      event.preventDefault()
+
+      const type = event.dataTransfer.getData("application/reactflow")
+      if (typeof type === "undefined" || !type) {
+        return
+      }
+
+      const position = {
+        x: event.clientX - 250,
+        y: event.clientY - 100,
+      }
+
+      const newNode = {
+        id: `${type}_${Date.now()}`,
+        type,
+        position,
+        data: getDefaultNodeData(type),
+      }
+
+      setNodes((nds) => nds.concat(newNode))
+    },
+    [setNodes],
+  )
+
+  const getDefaultNodeData = (type) => {
+    switch (type) {
+      case "input":
+        return {
+          label: "CSV Input",
+          fileName: "",
+          hasHeader: true,
+          delimiter: ",",
+        }
+      case "parsing":
+        return {
+          label: "Parse Data",
+          validationRules: [],
+        }
+      case "filtering":
+        return {
+          label: "Filter Data",
+          errorHandling: "ignore",
+          conditions: [],
+        }
+      case "aggregating":
+        return {
+          label: "Aggregate Data",
+          groupBy: [],
+          aggregations: [],
+        }
+      case "converting":
+        return {
+          label: "Convert Data",
+          mappings: [],
+        }
+      case "output":
+        return {
+          label: "CSV Output",
+          fileName: "output.csv",
+          includeHeader: true,
+        }
+      default:
+        return { label: "Node" }
+    }
+  }
+
+  const handleNodeUpdate = useCallback(
+    (updatedNode) => {
+      setNodes((nds) => nds.map((node) => (node.id === updatedNode.id ? updatedNode : node)))
+      setSelectedNode(updatedNode)
+    },
+    [setNodes],
+  )
+
+  const handleWorkflowUpdate = useCallback(
+    (newNodes) => {
+      setNodes(newNodes)
+    },
+    [setNodes],
+  )
+
+  const workflow = { nodes, edges }
+
   return (
-    <div className="grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20 font-[family-name:var(--font-geist-sans)]">
-      <main className="flex flex-col gap-8 row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="https://nextjs.org/icons/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="list-inside list-decimal text-sm text-center sm:text-left font-[family-name:var(--font-geist-mono)]">
-          <li className="mb-2">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] px-1 py-0.5 rounded font-semibold">
-              app/page.tsx
-            </code>
-            .
-          </li>
-          <li>Save and see your changes instantly.</li>
-        </ol>
-
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="https://nextjs.org/icons/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
-            />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:min-w-44"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Read our docs
-          </a>
+    <div className="h-screen flex flex-col bg-gray-50">
+      {/* Header */}
+      <div className="bg-white border-b border-gray-200 px-6 py-4">
+        <div className="flex items-center justify-between">
+          <h1 className="text-2xl font-bold text-gray-900">CSV Workflow Builder</h1>
+          <div className="flex items-center gap-2">
+            <Button variant="outline" size="sm">
+              <Save className="w-4 h-4 mr-2" />
+              Save
+            </Button>
+            <Button variant="outline" size="sm">
+              <Play className="w-4 h-4 mr-2" />
+              Generate Code
+            </Button>
+            <Button size="sm">
+              <Download className="w-4 h-4 mr-2" />
+              Export
+            </Button>
+          </div>
         </div>
-      </main>
-      <footer className="row-start-3 flex gap-6 flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
-          />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="https://nextjs.org/icons/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+      </div>
+
+      {/* Main Content */}
+      <div className="flex-1 flex">
+        {/* Left Sidebar - Node Palette */}
+        <div className="w-64 bg-white border-r border-gray-200">
+          <NodePalette />
+        </div>
+
+        {/* Center - Workflow Canvas */}
+        <div className="flex-1 relative">
+          <ReactFlow
+            nodes={nodes}
+            edges={edges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onNodeClick={onNodeClick}
+            onDrop={onDrop}
+            onDragOver={onDragOver}
+            nodeTypes={nodeTypes}
+            fitView
+            className="bg-gray-100"
+          >
+            <Background color="#e5e7eb" gap={20} />
+            <Controls />
+            <MiniMap
+              nodeColor={(node) => {
+                switch (node.type) {
+                  case "input":
+                    return "#3b82f6"
+                  case "parsing":
+                    return "#10b981"
+                  case "filtering":
+                    return "#f59e0b"
+                  case "aggregating":
+                    return "#8b5cf6"
+                  case "converting":
+                    return "#f97316"
+                  case "output":
+                    return "#ef4444"
+                  default:
+                    return "#6b7280"
+                }
+              }}
+              className="bg-white"
+            />
+          </ReactFlow>
+        </div>
+
+        {/* Right Sidebar - Properties & AI */}
+        <div className="w-80 bg-white border-l border-gray-200">
+          <Tabs defaultValue="properties" className="h-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="properties">Properties</TabsTrigger>
+              <TabsTrigger value="ai">AI Assistant</TabsTrigger>
+              <TabsTrigger value="code">Code</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="properties" className="h-full p-0">
+              <PropertiesPanel selectedNode={selectedNode} onNodeUpdate={handleNodeUpdate} />
+            </TabsContent>
+
+            <TabsContent value="ai" className="h-full p-0">
+              <AIAssistant workflow={workflow} onWorkflowUpdate={handleWorkflowUpdate} />
+            </TabsContent>
+
+            <TabsContent value="code" className="h-full p-0">
+              <CodeGenerator workflow={workflow} generatedCode={generatedCode} onCodeGenerate={setGeneratedCode} />
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
     </div>
-  );
+  )
 }
